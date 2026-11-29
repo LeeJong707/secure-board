@@ -8,6 +8,7 @@ import { postRouter } from "./routes/posts.js";
 import { commentRouter } from "./routes/comments.js";
 import { adminRouter } from "./routes/admin.js";
 import { fileRouter } from "./routes/files.js";
+import { requireCsrf } from "./csrf.js";
 
 const app = express();
 
@@ -25,14 +26,17 @@ app.use(session({
   resave: false,
   saveUninitialized: true,
   cookie: {
-    httpOnly: false,
-    secure: false
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production"
   }
 }));
 
 app.get("/api/health", (_req, res) => {
   res.json({ok: true, env: process.env.NODE_ENV, node: process.version});
 });
+
+app.use("/api", requireCsrf);
 
 app.use("/api/auth", authRouter);
 app.use("/api/posts/:postId/comments", commentRouter);
