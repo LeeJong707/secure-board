@@ -1,6 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
 import { pool } from "../db/pool.js";
+import { issueCsrfToken } from "../csrf.js";
 
 export const authRouter = Router();
 
@@ -68,17 +69,21 @@ authRouter.post("/login", async (req, res) => {
 
   loginFails.delete(key);
 
-    const user = {
+  const user = {
     id: row.id,
     email: row.email,
     name: row.name,
     role: row.role
   };
 
+  await new Promise<void>((resolve, reject) => {
+    req.session.regenerate(err => (err ? reject(err) : resolve()));
+  });
   req.session.user = user;
-  res.cookie("lastLoginUser", JSON.stringify(user), { httpOnly: false });
   res.json(user);
 });
+
+authRouter.get("/csrf", issueCsrfToken);
 
 authRouter.get("/me", (req, res) => {
   if (!req.session.user) {
@@ -90,6 +95,10 @@ authRouter.get("/me", (req, res) => {
 });
 
 
-authRouter.post("/logout", (req, res) => {
-  req.session.destroy(() => res.json({ message: "logout" }));
+authRouter.post("/logout", (req, res, next) => {
+  req.session.destroy(err => {
+    if (err) return next(err);
+    res.clearCookie("connect.sid", { path: "/" });
+    res.json({ message: "logout" });
+  });
 });
