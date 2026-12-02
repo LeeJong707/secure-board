@@ -17,12 +17,16 @@ app.use(express.urlencoded({extended: true}));
 app.use(cookieParser());
 
 app.use((req, _res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`, req.body ?? "");
+  console.log(`[${new Date().toISOString()}] ${req.method}`);
   next();
 });
 
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret) {
+  throw new Error("SESSION_SECRET is required");
+}
 app.use(session({
-  secret: process.env.SESSION_SECRET ?? "class-secret-2026",
+  secret: sessionSecret,
   resave: false,
   saveUninitialized: true,
   cookie: {
@@ -33,7 +37,7 @@ app.use(session({
 }));
 
 app.get("/api/health", (_req, res) => {
-  res.json({ok: true, env: process.env.NODE_ENV, node: process.version});
+  res.json({ ok: true });
 });
 
 app.use("/api", requireCsrf);
@@ -45,12 +49,10 @@ app.use("/api/admin", adminRouter);
 app.use("/api/files", fileRouter);
 
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(err);
+  console.error("request_failed");
   res.status(500).json({
-    message: err.message,
-    stack: err.stack,
-    detail: err
-  });
+  message: "Internal server error"
+});
 });
 
 app.listen(Number(process.env.PORT ?? 3001), () => {

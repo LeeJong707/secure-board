@@ -7,11 +7,16 @@ const schemaPath = path.join(process.cwd(), "..", "db", "schema.sql");
 const uploadDir = path.join(process.cwd(), "uploads");
 
 async function main() {
+
+  const dbPassword = process.env.DB_PASSWORD;
+if (!dbPassword) {
+  throw new Error("DB_PASSWORD is required");
+}
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST ?? "localhost",
     port: Number(process.env.DB_PORT ?? 3306),
     user: process.env.DB_USER ?? "root",
-    password: process.env.DB_PASSWORD ?? "1234",
+    password: dbPassword,
     multipleStatements: true
   });
   await conn.query(fs.readFileSync(schemaPath, "utf8"));
