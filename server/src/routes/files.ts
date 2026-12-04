@@ -5,12 +5,14 @@ import fs from "node:fs";
 import { pool } from "../db/pool.js";
 import { positiveId } from "../validation.js";
 import { requireLogin } from "../requireLogin.js";
+import { randomUUID } from "node:crypto";
 
 export const fileRouter = Router();
 
 const uploadDir = path.join(process.cwd(), "uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
 
+const ALLOWED = new Set([".jpg", ".jpeg", ".png", ".gif", ".pdf", ".txt"]);
 const upload = multer({
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => {
@@ -20,9 +22,16 @@ const upload = multer({
     filename: (_req, file, cb) => {
       // 브라우저가 보낸 한글 파일명이 깨지지 않도록 UTF-8로 다시 읽음
       file.originalname = Buffer.from(file.originalname, "latin1").toString("utf8");
-      cb(null, `${Date.now()}_${path.basename(file.originalname)}`);
+      const ext = path.extname(file.originalname).toLowerCase();
+cb(null, `${randomUUID()}${ext}`);
     }
-  })
+  }),
+    limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!ALLOWED.has(ext)) return cb(new Error("INVALID_TYPE"));
+    cb(null, true);
+  }
 });
 
 fileRouter.post("/upload", requireLogin, upload.single("file"), async (req, res) => {
@@ -40,10 +49,7 @@ fileRouter.post("/upload", requireLogin, upload.single("file"), async (req, res)
      VALUES (?, ?, ?, ?, ?, ?)`,
     [postId, user?.id ?? 1, file.originalname, file.filename, file.mimetype, file.size]
   );
-  res.json({
-    message: "uploaded",
-    file
-  });
+  res.json({ message: "uploaded" });
 });
 
 fileRouter.get("/download", (req, res) => {

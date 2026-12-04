@@ -1,8 +1,8 @@
 import express from "express";
 import session from "express-session";
 import cookieParser from "cookie-parser";
+import multer from "multer";
 import "dotenv/config";
-
 import { authRouter } from "./routes/auth.js";
 import { postRouter } from "./routes/posts.js";
 import { commentRouter } from "./routes/comments.js";
@@ -49,6 +49,14 @@ app.use("/api/admin", adminRouter);
 app.use("/api/files", fileRouter);
 
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+    res.status(413).json({ message: "File size exceeds 5 MB" });
+    return;
+  }
+  if (err instanceof Error && err.message === "INVALID_TYPE") {
+  res.status(400).json({ message: "Unsupported file extension" });
+  return;
+}
   console.error("request_failed");
   res.status(500).json({
   message: "Internal server error"
