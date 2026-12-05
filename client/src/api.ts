@@ -53,6 +53,6 @@ export async function uploadFile(postId: number, file: File): Promise<void> {
   }
 }
 
-export function downloadUrl(storedName: string): string {
-  return `/api/files/download?name=${encodeURIComponent(storedName)}`;
+export function downloadUrl(attachmentId: number): string {
+  return `/api/files/${attachmentId}`;
 }

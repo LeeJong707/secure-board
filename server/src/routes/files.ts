@@ -52,13 +52,34 @@ fileRouter.post("/upload", requireLogin, upload.single("file"), async (req, res)
   res.json({ message: "uploaded" });
 });
 
-fileRouter.get("/download", (req, res) => {
-  const rawName = req.query.name;
-  if (rawName !== undefined && typeof rawName !== "string") {
-    return res.status(400).json({ message: "name must be a string" });
+fileRouter.get("/:id", requireLogin, async (req, res) => {
+  const id = positiveId(req.params.id);
+  if (id === null) {
+    return res.status(400).json({ message: "id must be a positive integer" });
   }
 
-  const name = rawName ?? "";
-  const target = path.join(uploadDir, name);
-  res.sendFile(target);
+  // 실제로 존재하는 글에 첨부된 파일만 내려준다 (R14-6)
+  const [rows]: any = await pool.execute(
+    `SELECT a.stored_name, a.original_name
+     FROM attachments a JOIN posts p ON p.id = a.post_id
+     WHERE a.id = ?`,
+    [id]
+  );
+  if (rows.length === 0) {
+    return res.status(404).json({ message: "file not found" });
+  }
+
+  // DB 값이라도 업로드 폴더 밖을 가리키면 거부한다 (R14-5)
+  const target = path.resolve(uploadDir, rows[0].stored_name);
+  if (!target.startsWith(uploadDir + path.sep)) {
+    return res.status(404).json({ message: "file not found" });
+  }
+
+  // 브라우저가 열지 않고 저장하도록 한다 (R14-7)
+  res.set("X-Content-Type-Options", "nosniff");
+  res.download(target, rows[0].original_name, err => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ message: "file not found" });
+    }
+  });
 });
