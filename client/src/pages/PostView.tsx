@@ -64,7 +64,7 @@ export default function PostView({id, me, go}: {id: number; me: User | null; go:
           <ul>
             {post.attachments.map(a => (
               <li key={a.id}>
-                <a href={downloadUrl(a.stored_name)} download={a.original_name}>{a.original_name}</a>
+                <a href={downloadUrl(a.id)} download={a.original_name}>{a.original_name}</a>
                 <span className="muted"> {formatSize(a.size)}</span>
               </li>
             ))}
